@@ -7,6 +7,13 @@ A frozen GitHub Release (`vX.Y.Z`) is cut only when a Dify line is frozen, and t
 
 ## [Unreleased]
 
+## 2026-12-17 — 第二轮：升级阶梯逐条复核 + 链接/脚本体检（main）
+
+- **backup-and-upgrade**: 1.18 阶梯补「Weaviate 在 1.39 内做补丁级更新」（从 1.17.1 已跨 1.39 的栈无需再走阶梯，外部/milvus 不受影响）——逐条对照四份官方 Release Notes 复核全表后发现的唯一漏项。
+- **跨 skill 口径抽查**：`NEXT_PUBLIC_ENABLE_AGENT_V2` 演进、`DIFY_AGENT_API_TOKEN`、`ops_trace_v2`、daemon `0.6.15-local` 四组事实在多文件间口径统一，无矛盾。
+- **README 双语**：全部内部锚点有效；两个 mermaid 图 subgraph/end 配对与箭头语法粗检通过。
+- **install.sh 体检**：`rm -rf` 仅限用户指定 dest 下的同名 skill 目录，参数校验与幂等性健康，不动。
+
 ## 2026-12-17 — v1.21.0 后第一轮质量打磨（main，不切 tag）
 
 - **api-catalog**: 补回 `ENABLE_OAUTH_BEARER`（1.17–1.19 OAuth bearer 客户端还需它，1.20+ 行为待现场核——此前改写时信息丢失）；OpenAPI 段落补 1.18 官方命令 **`difyctl install skills <dir>`**（给构建 Dify 应用的 agent 装内置技能集）。

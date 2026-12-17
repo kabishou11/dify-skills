@@ -79,6 +79,7 @@ Do not jump blind. Each line below is a gate you must clear **before** the next.
 | Source installs | Python **3.13**, Node 24.22.1+, pnpm 12.10.1; `uv sync --project api --frozen`; `flask db upgrade`. |
 | Proxy boundary | Bundled nginx now replaces `X-Forwarded-For` with the resolved client address. With an LB / Cloudflare in front, configure trusted real-IP handling there or visitors share the proxy rate-limit bucket. |
 | difyctl | New CLI (OpenAPI operation catalog). Requires a **fresh sign-in**. |
+| Vector store | Bundled Weaviate moves **within 1.39** (patch update from 1.17.1's 1.39.2) — no new staged ladder if you already crossed 1.17.1. External / milvus stacks unaffected. |
 | Opt-in | Agent Knowledge Base (KnowledgeFS) is **off by default** in Compose — separate service + DB + signing keys + `/ready` (not `/health`). Do not enable casually. |
 
 ### 1.18.0 → 1.19.0 (nested tracing; app package v2)
