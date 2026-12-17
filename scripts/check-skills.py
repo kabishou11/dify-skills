@@ -34,6 +34,11 @@ skills = sorted(p for p in SKILLS.glob("*/SKILL.md"))
 if not skills:
     errors.append("no skills/*/SKILL.md found")
 
+
+def zf_read(zpath: Path, name: str) -> bytes:
+    with zipfile.ZipFile(zpath) as zf:
+        return zf.read(name)
+
 for path in skills:
     text = path.read_text(encoding="utf-8")
     rel = path.relative_to(ROOT).as_posix()
@@ -77,6 +82,30 @@ for zpath in sorted(dist.glob("*.zip")) + sorted(dist.glob("*.skill")):
         continue
     if "SKILL.md" not in names:
         errors.append(f"{rel}: SKILL.md must be at the archive root (Dify Import)")
+        continue
+    # dist zip must match its source skill (stale zip = forgotten repackage)
+    src = SKILLS / zpath.stem / "SKILL.md"
+    if src.exists() and zf_read(zpath, "SKILL.md") != src.read_bytes():
+        errors.append(f"{rel}: out of sync with {src.relative_to(ROOT).as_posix()} — rerun scripts/package-dify-workspace.py")
+
+# cross-references must resolve to real skills
+all_names = {p.parent.name for p in skills}
+ref_re = re.compile(r"sand-workflow:(dify-[a-z-]+)")
+for path in skills:
+    for name in ref_re.findall(path.read_text(encoding="utf-8")):
+        if name not in all_names:
+            errors.append(f"{path.relative_to(ROOT).as_posix()}: references missing skill {name}")
+
+# leftover markers
+for path in skills:
+    if re.search(r"\bTODO\b|\bFIXME\b", path.read_text(encoding="utf-8")):
+        errors.append(f"{path.relative_to(ROOT).as_posix()}: TODO/FIXME marker left in text")
+
+# README badge must match the VERSION pin
+badge = re.search(r"badge/Dify-([0-9.]+)", (ROOT / "README.md").read_text(encoding="utf-8"))
+pin = re.search(r"^dify:\s*([0-9.]+)", version, re.M)
+if badge and pin and badge.group(1) != pin.group(1):
+    errors.append(f"README badge Dify-{badge.group(1)} != VERSION pin {pin.group(1)}")
 
 if errors:
     print("check-skills: FAIL")

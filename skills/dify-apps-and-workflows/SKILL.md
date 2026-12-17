@@ -52,7 +52,7 @@ Generate JSON (valid YAML) → validate → import **or** sync draft → publish
 1. Login (Base64 password + cookie + CSRF). Tokens last ~1h (`unauthorized` → login again).
 2. `GET /apps/{id}/workflows/draft` and keep `hash`.
 3. **Import** `POST /apps/imports` `{"mode":"yaml-content","yaml_content":"..."}` creates a **new** app every time. Callers must still **sync in place** to ship a new version — see the warning below.
-4. **Sync in place** (keep URL / API key): `POST /apps/{id}/workflows/draft` (not PATCH). 1.17 payload is `graph` + `features` + `hash` + optional `conversation_variables`. Do **not** send `environment_variables` — pydantic `extra_forbidden`. Env var edits use `environment_variable_patch: {environment_variables:[...], deleted_environment_variable_ids:[...]}`. Then `POST /apps/{id}/workflows/publish` `{}`.
+4. **Sync in place** (keep URL / API key): `POST /apps/{id}/workflows/draft` (not PATCH). Since 1.17 the payload is `graph` + `features` + `hash` + optional `conversation_variables`. Do **not** send `environment_variables` — pydantic `extra_forbidden`. Env var edits use `environment_variable_patch: {environment_variables:[...], deleted_environment_variable_ids:[...]}`. Then `POST /apps/{id}/workflows/publish` `{}`.
 5. Debug without WebApp:
    - workflow: `POST /apps/{id}/workflows/draft/run`
    - chatflow: `POST /apps/{id}/advanced-chat/workflows/draft/run` with `query` + `conversation_id`

@@ -17,7 +17,7 @@ Login / CSRF: [Dify console API](sand-workflow:dify-console-api). Workspace Skil
 | console | `/console/api` | Cookie + `X-CSRF-Token` | You as admin |
 | service | `/v1` | `Authorization: Bearer` app or dataset key | Published callers |
 | web | `/api` | WebApp passport / site token (1.21: optional end-user sign-in) | Share site, not console |
-| openapi | `/openapi/v1` | **Personal access token (PAT)** or OAuth bearer (`difyctl`). `OPENAPI_ENABLED` defaults **true** since 1.20 | CLI / scripts / CI / agents |
+| openapi | `/openapi/v1` | **Personal access token (PAT)** or OAuth bearer (`difyctl`). `OPENAPI_ENABLED` defaults **true** since 1.20 (1.17–1.19: enable it yourself; OAuth bearer clients additionally needed `ENABLE_OAUTH_BEARER` — re-check on your line) | CLI / scripts / CI / agents |
 | openapi-mcp | `POST /openapi/v1/mcp` | PAT | 1.21 Dify MCP server: run apps, poll/cancel long jobs, move files in/out from any MCP client |
 | files | `/files` | Signed URL or session | Previews, plugin uploads |
 | mcp-app | `/mcp/server/{code}/mcp` | MCP `server_code` | One app published as MCP server |
@@ -63,7 +63,7 @@ Same shapes as chat/workflow, but site token. Also `/api/passport`, `/api/login`
 
 ## OpenAPI `/openapi/v1`
 
-`GET /_health`, `/_version`, workspaces, apps, `:run` / `:stop`, DSL import (`:confirm`, `dependencies:check`), human-input-forms, device OAuth. On by default since 1.20 (`OPENAPI_ENABLED=true`). 1.18 adds `difyctl` (commands discovered from the server's operation catalog; workflow/chatflow create, DSL import/export, env vars, publish, version restore; draft hashes guard concurrent edits). 1.19 adds the six **Skill** commands — `difyctl get/describe skill`, `get skill version`, `export/import/publish skill` (import is classified **destructive** and never auto-publishes). 1.21 adds PAT-managed full lifecycle for apps, credentials, plugins, datasets, and text documents. Retry sign-in after upgrading the CLI.
+`GET /_health`, `/_version`, workspaces, apps, `:run` / `:stop`, DSL import (`:confirm`, `dependencies:check`), human-input-forms, device OAuth. On by default since 1.20 (`OPENAPI_ENABLED=true`). 1.18 adds `difyctl` (commands discovered from the server's operation catalog; workflow/chatflow create, DSL import/export, env vars, publish, version restore; draft hashes guard concurrent edits) plus **`difyctl install skills <dir>`** — installs the bundled skill set for agents that build Dify apps. 1.19 adds the six **Skill** commands — `difyctl get/describe skill`, `get skill version`, `export/import/publish skill` (import is classified **destructive** and never auto-publishes). 1.21 adds PAT-managed full lifecycle for apps, credentials, plugins, datasets, and text documents. Retry sign-in after upgrading the CLI.
 
 ## MCP
 

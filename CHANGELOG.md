@@ -7,6 +7,12 @@ A frozen GitHub Release (`vX.Y.Z`) is cut only when a Dify line is frozen, and t
 
 ## [Unreleased]
 
+## 2026-12-17 — v1.21.0 后第一轮质量打磨（main，不切 tag）
+
+- **api-catalog**: 补回 `ENABLE_OAUTH_BEARER`（1.17–1.19 OAuth bearer 客户端还需它，1.20+ 行为待现场核——此前改写时信息丢失）；OpenAPI 段落补 1.18 官方命令 **`difyctl install skills <dir>`**（给构建 Dify 应用的 agent 装内置技能集）。
+- **apps-and-workflows**: draft 同步 payload 表述从「1.17 payload is」改为「Since 1.17」——消除 1.21 语境下"payload 只属于 1.17"的歧义；其余缝合处人工复读未发现新旧矛盾。
+- **check-skills.py**: 把人工审计固化为四条自动规则——① dist zip 必须与源 `SKILL.md` 字节一致（stale zip = 忘重打包，FAIL 时提示重跑 package 脚本）② `sand-workflow:dify-*` 交叉引用必须指向真实存在的 skill ③ TODO/FIXME 残留 ④ README 徽章版本必须等于 `VERSION` 钉住的 Dify 版本。stale-zip 拦截已实测（篡改 → FAIL → 重打包 → OK）。
+
 ## [1.21.0] - 2026-12-17
 
 Frozen release, pinned to Dify Community 1.21.0. Sources for this pass are the **official 1.18.0 / 1.19.0 / 1.20.0 / 1.21.0 release notes** (2026-10-23 … 2026-12-11); the 1.16/1.17 field-tested material below remains and is marked where its line ends. Not yet re-validated on a live 1.21 box — field-verify before mass-automating against a production instance.
