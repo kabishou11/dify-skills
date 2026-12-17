@@ -121,6 +121,25 @@ Do not jump blind. Each line below is a gate you must clear **before** the next.
 
 Snapshot rules from *Rollback* above apply at every step. Extra: once 1.18+ snapshots are saved as **v2**, downgrading images below 1.18 makes those Agent runs unreadable — restore the DB dump, not just the images.
 
+## Field-check checklist (when you first touch a live 1.21 box)
+
+Facts for 1.18–1.21 in this tree come from the official release notes, not from a live run. Verify these in order — each is one command — and correct the skills where reality differs:
+
+| # | Check | Expect on 1.21 | If different |
+|---|---|---|---|
+| 1 | `docker exec <api> printenv OPENAPI_ENABLED DIFY_AGENT_API_TOKEN` | `true`; agent token non-empty, and agent_backend matches | 503 on agent routes = token unset; fix before anything else |
+| 2 | `docker compose version` | ≥ 2.35.0 | root `.env` overrides silently unreliable below it |
+| 3 | `ls docker/envs/core-services/` | `shared.env` **gone** (1.20+), `api-worker.env` + `web.env` + `urls.defaults` present | leftover `shared.env` values are dead — migrate them |
+| 4 | `docker exec <plugin_daemon> printenv SERVER_KEY` and compare daemon image tag | daemon `0.6.15-local` | every model provider red after upgrade = daemon chain mismatch |
+| 5 | `curl -s http://<host>/console/api/app-dsl-version` | re-read the actual `version` value; do not assume `0.7.0` carried over from 1.17 | update the DSL pin in apps-and-workflows with the observed value |
+| 6 | `GET /console/api/account/profile` **without** `X-CSRF-Token` | still 401 (CSRF-on-GET carried forward) | if it passes, delete the GET-needs-CSRF rule everywhere |
+| 7 | Export one app from Studio | `.ifpkg` **v2** format | note the console import route that accepted it |
+| 8 | `flask export-app-logs --app-id <id>` (or Console Logs → export CSV) | CSV, async job, 7-day retention | old `export-app-messages` is gone in 1.21 |
+| 9 | `POST /openapi/v1/mcp` with a PAT from the Account page | MCP handshake works | note the exact auth header the PAT uses; record it in api-catalog |
+| 10 | MySQL (if `DB_TYPE=mysql`): `SHOW VARIABLES LIKE 'binlog_format';` | `ROW` (or MIXED) | `STATEMENT` fails write transactions under READ COMMITTED |
+
+Every row that disagrees is a **release-notes vs reality** delta — file it in this repo's issues and patch the skill, so the next operator inherits verified facts, not distilled notes.
+
 ## Rollback
 
 If Alembic already ran, swapping images back is **not** enough.

@@ -7,6 +7,11 @@ A frozen GitHub Release (`vX.Y.Z`) is cut only when a Dify line is frozen, and t
 
 ## [Unreleased]
 
+## 2026-12-17 — 第三、四轮：可发现性与实机核销闭环（main）
+
+- **GitHub 元数据**：仓库设置 12 个 topics（dify / agent-skills / claude-skills / claude-code / runbook / self-hosted / llmops / rag / devops / skills / sre / ops）；description 升级为卖点句。dist 目录恢复「默认四包」惯例（`--all`/`--format skill` 产物验证通过后清出）。
+- **backup-and-upgrade 新增 Field-check checklist**：10 条命令级的实机核销清单（agent token 503、Compose≥2.35、envs 分层落地、daemon 0.6.15、DSL 版本实值、CSRF-on-GET 是否延续、`.ifpkg` v2、export-app-logs、PAT 的 MCP 握手、MySQL binlog）——把「1.18–1.21 事实来自 Release Notes 未经实机回归」升级为「带着清单上机核销，差异回灌本仓库」。skills 的可信度闭环就此补上。
+
 ## 2026-12-17 — 第二轮：升级阶梯逐条复核 + 链接/脚本体检（main）
 
 - **backup-and-upgrade**: 1.18 阶梯补「Weaviate 在 1.39 内做补丁级更新」（从 1.17.1 已跨 1.39 的栈无需再走阶梯，外部/milvus 不受影响）——逐条对照四份官方 Release Notes 复核全表后发现的唯一漏项。
