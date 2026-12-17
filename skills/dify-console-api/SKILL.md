@@ -29,6 +29,7 @@ First-time box: open `/install` only if setup is `not_started`. Do not POST `/se
 - Prefix `/console/api`. Default compose nginx is `:80`.
 - JSON in/out. Files: multipart (`POST /files/upload`; GET on the same path is metadata). Support types: `GET /files/support-type`. Console uploads are **not** valid on `/v1`.
 - Prefer this API over clicking the UI. Browser only for `/install`, OAuth, captcha.
+- **Personal access tokens (1.20+)**: for scripts/CI/agents calling OpenAPI on your behalf, skip the cookie+CSRF dance — create a PAT on the **Account** page, scope it to workspaces/resources, set expiry, revoke when done. PATs talk to `/openapi/v1` (not `/console/api`) and power `difyctl`; 1.21 PATs manage the full lifecycle of apps, credentials, plugins, datasets, and text documents. Rate limit `OPENAPI_RATE_LIMIT_PER_TOKEN` (500/min since 1.21).
 - Never write passwords or `SECRET_KEY` into skills/git. Changing `SECRET_KEY` after boot logs everyone out and breaks signed file URLs.
 - Keep `DEPLOYMENT_EDITION=COMMUNITY`.
 - `GET /apps` is classic apps (`workflow` / `advanced-chat` / `agent-chat` / …). Agent Studio roster is `GET /agent` and will not show up in `/apps`. Do not report “the agent app was deleted”.

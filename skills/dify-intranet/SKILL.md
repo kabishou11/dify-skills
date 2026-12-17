@@ -48,10 +48,12 @@ Host-downloaded `.difypkg` + local PEP 503 index. Do not open container egress w
 
 ## Compose traps that look like "intranet bugs"
 
-- 1.17 api/worker/web load `.env` via env_file; nginx/ssrf/weaviate/db still need listed keys. See compose-and-config.
+- 1.17 api/worker/web load `.env` via env_file; 1.19+ splits into `docker/envs/**/*.defaults` + local override `.env` files; 1.20 drops `shared.env` entirely. See compose-and-config.
 - After recreate, nginx 502 until `nginx -s reload` (and `api_websocket` must already be up).
 - Plugin icons 503: dedicated nginx location for `/console/api/workspaces/current/plugin/icon`.
 - `MILVUS_USER`/`MILVUS_PASSWORD` required when using Milvus.
+- IM approval callbacks (`/callbacks/human-input/v2/im/`) and MCP OAuth discovery (`/.well-known/oauth-*`) must be reachable **from the IM provider / MCP client** through your reverse proxy to `api:5001` — on an intranet, that usually means they stay unreachable and New HITL IM cards / `/mcp/knowledge` cannot work without an exposed origin (`TRIGGER_URL`). Plan accordingly or keep approvals on web/email forms.
+- `OPENAPI_ENABLED` is **true** since 1.20 — if the box must not expose `/openapi/v1` (PATs, `difyctl`, MCP server) even internally, set it `false` explicitly.
 
 ## Examples
 

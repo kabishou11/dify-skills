@@ -9,7 +9,32 @@ Use this when creating or editing apps, the canvas, DSL, or publishing. Login: [
 
 Community only. Triggers are **workflow** `mode` only (not chatflow). Quota / 429 "upgrade your plan" is Cloud billing — Community `QuotaService.reserve` is a no-op.
 
-Canvas Loop/iteration/tools caps (`LOOP_NODE_MAX_COUNT`, `MAX_ITERATIONS_NUM`, `MAX_TOOLS_NUM`) are **web** env — [Dify compose and config](sand-workflow:dify-compose-and-config). Field-tested on 1.16.1 production canvases; this tree targets **1.17**. DSL `version` is **not** the Dify software version — `GET /console/api/app-dsl-version` (1.17 exports `0.7.0`; 1.16.1 exports were often `0.1.5`). Never copy a foreign `version`.
+Canvas Loop/iteration/tools caps (`LOOP_NODE_MAX_COUNT`, `MAX_ITERATIONS_NUM`, `MAX_TOOLS_NUM`) are **web** env — [Dify compose and config](sand-workflow:dify-compose-and-config). Canvas DSL facts were field-tested on 1.16/1.17 production boxes; the tree now targets **1.21** — re-verify canvas payloads on your box before mass-generating. DSL `version` is **not** the Dify software version — `GET /console/api/app-dsl-version` (1.17 exports `0.7.0`; 1.16.1 exports were often `0.1.5`). Never copy a foreign `version`.
+
+## App packages `.ifpkg` (1.18+) — supersede bare DSL for moving apps
+
+- A `.ifpkg` package carries the app **plus** its supported resources: Workflow/Chatflow packages inline their Agents, workspace Skills, and files; the destination recreates those resources and remaps references. Import accepts both packages and YAML (file or URL).
+- 1.19: packages bundle the workflows behind **Workflow Tools** (transitive dependencies included); import reuses tools already present, recreates/publishes/registers missing ones. **All exports now use package format v2** — older Dify importers may reject them; v1 import and explicit YAML export remain supported. YAML export does **not** carry bundled Workflow Tool dependencies.
+- The in-place **draft-sync red line below still applies on the same instance** — `.ifpkg` is for moving apps **between** workspaces/instances, never for "shipping a new version" of a live app.
+
+## Agent-driven branching & nesting (1.18+)
+
+- **Output Routes**: let an Agent decide the next workflow branch. Enable per route, give each a selection condition, connect onward (resolve directly vs escalate). The chosen route is exposed as a read-only `switch` output. Plain Agent v2 nodes stream text as generated; routed/structured/default-value-error paths stay buffered.
+- **Nested Workflow Tools run as child graphs** with coordinated pause/resume/stop and file outputs. Open a Workflow Tool invocation from run history to inspect the child workflow's steps (console drilldown). Access checks protect the source app's details. 1.19 extends the same hierarchy to external traces (Langfuse/OTel): child steps appear under the invoking Tool span; history is not backfilled.
+- 1.21 Studio/Chatflow controls: **Continue agent session** per Chatflow turn (carry history/working files or start clean), **per-tool call cap** (runaway tool loops get structured feedback instead of stalling), Agent workspace tags, persisted reasoning steps in standalone Agent logs.
+
+## Human Input over IM (1.20 "New HITL")
+
+Legacy Human Input nodes keep working; New HITL adds delivery through the team's messaging tools:
+
+- Channels: email + **Slack, Feishu/Lark, Microsoft Teams, DingTalk, WeCom**. Shared channels, centralized **Contacts** (IM directory sync), notification templates with workflow variables, card/form approval with Dify login or email verification.
+- On by default (`NEXT_PUBLIC_ENABLE_HITL_IM=true`). A paused workflow may wait up to `HUMAN_INPUT_GLOBAL_TIMEOUT_SECONDS` (default 7 days). Callbacks are `WEBHOOK` transport: nginx must forward `/callbacks/human-input/v2/im/` → `api:5001`, and `TRIGGER_URL` must be the public origin configured into the IM provider.
+- Workers must consume `human_input_delivery` + `human_input_contact_sync` (default list has them; custom `-Q` overrides must keep them).
+- Adopt it in existing workflows via the opt-in migration of legacy Human Input nodes; test delivery and inspect delivery records before relying on it. Disabling the flag does not roll back saved data or stop in-flight server work.
+
+## Dify App Builder (1.21, Alpha, off by default)
+
+`DIFY_BUILDER_ENABLED=true` adds Studio's App Builder: describe the goal in plain language, review/approve the proposed plan, watch an **editable** draft stream onto the canvas, then refine/test in place. Alpha — do not build customer demos on it yet; keep code-first DSL as the contract.
 
 ## Create
 ```http

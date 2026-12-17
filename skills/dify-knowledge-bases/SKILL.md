@@ -82,6 +82,14 @@ Hit-test (`/hit-testing`) does **not** apply canvas metadata filters. To verify 
 
 `dataset_ids` in DSL are UUIDs. After import on a new instance they still point at the old ids unless you remap. External KB configs are per-workspace, not inside the DSL.
 
+## Upload security & sources (1.20+)
+
+- **Malware scanning** (`FILE_SCAN_ENABLED=true`, then per-KB opt-in): workspace owners/admins configure scanners under **Integrations → File Security Scan** — Cloudmersive, Scanii, OPSWAT MetaDefender Cloud, or a Custom Endpoint. Covers classic KBs, RAG Pipeline local-file sources, and Agent Knowledge Base uploads. Both fallback policies (scanner unreachable / file unscannable) default to **block**; blocked files show the scan failure in the document list. Clean verdicts are reused for `FILE_SCAN_CLEAN_VERDICT_TTL_HOURS` (24h) on identical content.
+- **GitHub knowledge source tree**: browse repos/directories/issues/PRs and pick exact pages to import, on new or existing KBs.
+- External knowledge retrieval now returns document **metadata** alongside content; KB description limit raised to `DATASET_DESCRIPTION_MAX_LENGTH` (**400**).
+
+Agent Knowledge Bases (KnowledgeFS) are a **separate opt-in stack** (see [Dify agents and tools](sand-workflow:dify-agents-and-tools)); everything in this skill is the Classic path unless stated.
+
 ## 1.17 creation path (validated end-to-end)
 
 - `doc_form` enum is `text_model` / `qa_model` / **`hierarchical_model`** (old `parent_model` → *Invalid doc_form*).

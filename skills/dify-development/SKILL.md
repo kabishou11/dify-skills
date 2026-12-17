@@ -2,8 +2,9 @@
 name: Dify development
 description: >-
   Use this first for any Dify work — routes to console, plugins, apps, RAG,
-  models, agents, logs, sandbox, hit-test, workspace extras, API catalog, compose/env, intranet, debug, backup.
-  Use this to tune a new isomorphic Dify 1.17 box: platform compose/.env/nginx/workers/timeouts (not custom tools).
+  models, agents, logs, sandbox, hit-test, workspace extras, API catalog, compose/env, intranet, debug, backup,
+  difyctl/OpenAPI automation, MCP, HITL approvals, CSV export, upgrade ladder.
+  Use this to tune a new isomorphic Dify box: platform compose/.env/nginx/workers/timeouts (not custom tools).
 ---
 # Dify development (router)
 
@@ -15,25 +16,31 @@ Use this first when the user wants anything Dify-related. Pick one skill and fol
 |---|---|
 | Login, CSRF, which URL, reboot, "just operate Dify" | Dify console API |
 | Which prefix (`/console/api` vs `/v1` vs `/api` vs `/openapi/v1` vs MCP / inner) | Dify API catalog |
+| `difyctl` / OpenAPI automation / personal access tokens / Skill publish from CLI | Dify API catalog + workspace extras |
+| Dify MCP server (`/openapi/v1/mcp`) or `/mcp/knowledge` | Dify API catalog + service API |
 | Workspace Skills, snippets, Agent roster, RAG pipeline, MCP, members, tags, annotations, plugin endpoints, human input | Dify workspace extras |
-| Workflow / conversation logs, node traces, app statistics, annotations | Dify workspace extras |
+| Workflow / conversation logs, node traces, app statistics, annotations, **CSV log export** | Dify workspace extras |
 | Agent Studio debug chat, logs, sandbox files | Dify workspace extras |
 | Install / repair / list plugins, Marketplace empty, uv failed | Dify plugin install |
-| Create/edit chat, chatflow, workflow, DSL, publish canvas | Dify apps and workflows |
+| Create/edit chat, chatflow, workflow, DSL, publish canvas, `.ifpkg` packages | Dify apps and workflows |
+| Agent Output Routes, nested Workflow Tool tracing, App Builder | Dify apps and workflows + agents and tools |
+| HITL over IM (Slack/Feishu/Teams/DingTalk/WeCom approvals) | Dify apps and workflows (New HITL) |
 | Workflow schedule (cron), webhook / plugin trigger, enable/disable, `TRIGGER_URL` | Dify apps and workflows |
 | Reusable OCR workflow-as-tool, MinerU plugin vs async `/file_parse` | Dify agents and tools |
+| Agent v2 / Chatflow Agent / per-tool call cap / Agent tags | Dify agents and tools |
+| Agent Knowledge Base (KnowledgeFS) / External Agents (A2A) | Dify agents and tools |
 | Code-first DSL, Loop/Iteration, React #130, draft `hash`, `app-dsl-version` | Dify apps and workflows |
 | Code node sandbox (`value_selector`, stdlib, `/dependencies`, timeouts) | Dify apps and workflows |
-| Knowledge base, upload docs, retrieval, RAGFlow external | Dify knowledge bases |
+| Knowledge base, upload docs, retrieval, RAGFlow external, **file malware scan** | Dify knowledge bases |
 | Dataset hit-test / retrieve | Dify knowledge bases |
 | LLM / embedding / rerank / ASR / vLLM / OpenAI-compatible | Dify model providers |
 | Agent-chat tools, OpenAPI tools, workflow-as-tool, `operationId` | Dify agents and tools |
 | Agent Studio roster (`/agent`), bind Skills, composer | Dify workspace extras |
 | Write or pack a `.difypkg` | Dify plugin development |
-| App `404`, CSRF, plugin red, "同步数据中", nginx 502 after recreate | Dify troubleshooting |
+| App `404`, CSRF, plugin red, "同步数据中", nginx 502 after recreate, agent 503 token | Dify troubleshooting |
 | Call `/v1/chat-messages` or `/v1/workflows/run`, API keys, `Invalid upload file` | Dify service API |
-| Backup, upgrade, air-gap pack, both Postgres DBs, `.env` drift | Dify backup and upgrade |
-| Workers, timeouts, uploads, workflow/loop caps, sandbox, nginx, postgres, mail, json-file logs, `.env` injection, **new-box platform tune** | Dify compose and config |
+| Backup, upgrade (incl. the 1.17.1→1.21.0 ladder), air-gap pack, both Postgres DBs, `.env` drift | Dify backup and upgrade |
+| Workers, timeouts, uploads, workflow/loop caps, sandbox, nginx, postgres, mail, json-file logs, `.env` injection, **new-box platform tune**, new 1.18–1.21 knobs | Dify compose and config |
 | Private network, no SaaS, SSRF, `NO_PROXY`, internal vLLM/SQL | Dify intranet |
 | Custom OpenAPI / workflow-as-tool / Agent tools (not platform tune) | Dify agents and tools |
 
@@ -52,9 +59,12 @@ Use this first when the user wants anything Dify-related. Pick one skill and fol
 12. 1.17 `POST /apps/{id}/workflows/draft` is `graph`+`features`+`hash` (+ `conversation_variables`). Top-level `environment_variables` → 400 `extra_forbidden`. Env edits: `environment_variable_patch`.
 13. 1.17 Console **GET** also needs `X-CSRF-Token` (cookie alone → 401). Unauthenticated `/` → 307 `/signin` is normal. Agent Studio is `GET /agent`, not `/apps`.
 14. Ship **text-PDF** and **OCR** as separate apps. Prefer **one reusable OCR workflow published as a tool** over dropping MinerU on every canvas. An if-else “short text → OCR loop” still puts OCR on that canvas. Product backends (`/v1`) run **published**, not draft.
-15. Through 1.17.1: workspace Skill **zip/blob upload** (1.17.1 only fixed Windows-CRLF package imports), FastMCP OAuth, QA-segment answer PATCH, and Agent Studio **tool calling** are still open upstream bugs. Prefer classic workflow + `/v1` for anything a customer will demo. Fixed in 1.17.1: Human Input inside Loop/Iteration, >100-row pagination truncation on Service API, MCP provider DELETE 422.
+15. **1.17.x-era open bugs** (workspace Skill zip/blob upload, FastMCP OAuth, QA-segment answer PATCH, Agent Studio tool calling) are recorded against 1.17.1 and **not confirmed fixed** in the 1.18–1.21 notes — re-verify on the target line before demoing; classic workflow + `/v1` remains the conservative path. Fixed in 1.17.1: Human Input inside Loop/Iteration, >100-row pagination truncation on Service API, MCP provider DELETE 422.
 16. Schedule Trigger cannot share a graph with `start`. File ingest and daily cron are two apps. Cron must be published. There is no one-shot delay queue.
 17. Host iron (when host ops docs exist): **one** LLM on :8001 (Dense 27B TP=4, ctx 262144, `--disable-custom-all-reduce`; the old “TP=1 / ctx 16384” rule is obsolete). No second LLM; MTP is toggled only by the host's single LLM startup script. Do not `compose down -v`. Do not `pull :latest` without a digest. Local wheels only; never `pip install torch` from PyPI. Do not publish frozen contract-review / kbqa product apps.
+18. **1.18+ upgrade is a coordinated move** (see backup-and-upgrade ladder): agent_backend + runtime images move with api/worker; snapshots become v2 (old runtimes cannot read them); local sandbox needs a non-empty auth token; `PASSWORD_PEPPER` stays byte-identical.
+19. **1.19+ env layering**: `docker/envs/**/*.defaults` auto-load, overrides go in the sibling `.env` (api-worker.env / web.env / urls.env), root `.env` wins; `shared.env` is dead in 1.20+; env changes need `compose up -d`, not `restart`; Docker Compose ≥ 2.35.0.
+20. **1.20/1.21 defaults flip**: `OPENAPI_ENABLED=true`, `NEXT_PUBLIC_ENABLE_HITL_IM=true`, `NEXT_PUBLIC_ENABLE_AGENT_V2=true` (Chatflow flag removed). 1.21 fails closed on `DIFY_AGENT_API_TOKEN` (503), removes `flask export-app-messages` (use `export-app-logs`), pins MySQL to READ COMMITTED (`binlog_format=ROW`), and exports apps as `.ifpkg` **v2** (upgrade destinations before importing).
 
 ## 新环境：Dify 平台基础配置
 

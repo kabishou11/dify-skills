@@ -1,19 +1,37 @@
 ---
 name: Dify workspace extras
 description: >-
-  Use this when operating Dify 1.17 workspace Skills, snippets, Agent roster,
+  Use this when operating Dify workspace Skills, snippets, Agent roster,
   RAG pipelines, MCP servers, plugin endpoints, members, tags, annotations,
-  workflow/conversation logs, statistics, or human-input forms.
+  workflow/conversation logs, statistics, human-input forms, CSV log export,
+  or difyctl skill automation.
 ---
-# Dify workspace extras (1.17)
+# Dify workspace extras (1.17 → 1.21)
 
 Use this for Console surfaces that are not the core app canvas, plugins, or dataset upload. Prefix `/console/api`. Cookie + `X-CSRF-Token` from [Dify console API](sand-workflow:dify-console-api). Route index: [Dify API catalog](sand-workflow:dify-api-catalog).
 
 These are **Dify workspace** Skills / Agents, not this repository's operating skills.
 
-**1.17.x caution.** Workspace Skill **zip/blob upload**, FastMCP OAuth, and Agent Studio tool calling still have open bugs in 1.17.1 (that patch only fixed Windows-CRLF skill-package imports and MCP provider DELETE 422). Do not build a customer demo on them; classic `mode: workflow` + `/v1` is the stable path.
+**1.17.x caution.** Workspace Skill **zip/blob upload**, FastMCP OAuth, and Agent Studio tool calling still had open bugs in 1.17.1 (that patch only fixed Windows-CRLF skill-package imports and MCP provider DELETE 422). 1.19 rebuilt Skill Hub automation around OpenAPI/`difyctl`, which supersedes hand-rolled zip driving; re-verify the console paths on your line before relying on them.
 
 **1.17.1 behavior change.** Agent-run retention defaults to **2 hours** (was 3 days). If `/apps/{id}/agent/logs` comes back empty, suspect retention before data loss; raise `DIFY_AGENT_RUN_RETENTION_SECONDS` on api/worker if agent runs must stay auditable.
+
+**1.19 automation.** Skills are scriptable end-to-end (see `difyctl` below): list/inspect, export draft or published version, import local files, publish a new version — with the same draft-hash protection as apps. **Import does not publish**, and importing over an existing Skill is classified **destructive** (the CLI marks read/write/destructive operations).
+
+**1.21 surfaces.** Members table shows pending invitations as **Invited** rows (expiry, resend, revoke; seats reserved until accept). Studio lists highlight **unpublished** workflow/chatflow apps with a publish-status filter. WebApp end-user sign-in + personal tool connections exist behind `CONSOLE_END_USER_AUTH_ENABLED` / `WEBAPP_ACCOUNT_PASSPORT_ENABLED` (Community opt-in). All 19 built-in email types render in 25 locales; console errors localize backend codes.
+
+## `difyctl` for Skills (1.19+)
+
+| Command | Capability |
+|---|---|
+| `difyctl get skill` | List Skills, keyword + tag filters |
+| `difyctl describe skill` | Details, draft hash, latest published version |
+| `difyctl get skill version` | Published versions |
+| `difyctl export skill` | Export draft or a published version as ZIP |
+| `difyctl import skill --files <dir>` | Create a Skill or replace an existing draft from local files |
+| `difyctl publish skill` | Publish the draft as a new version |
+
+Requires an account caller + workspace permissions + Skills enabled. Same client covers apps (create, DSL import/export, settings, env vars, publish, version restore) and logs; reinstall the client and re-sign-in after a Dify upgrade.
 
 Community: `/workspaces/current/rbac/*` and `/billing/*` 403 or empty. RAG pipeline **publish** is gated by `knowledge_pipeline.publish_enabled` (403 if off). Agent Studio still works as community APIs unless a handler is wrapped with a license gate.
 
@@ -191,6 +209,10 @@ Workflow — `GET /apps/{id}/workflow/statistics/`:
 - `average-app-interactions` (`mode=workflow` only)
 
 Agent Studio: `GET /agent/{id}/statistics/summary?start=&end=&source=`. Workspace monthly archives `GET /workflow-run-archives` are cloud-paid (community 403).
+
+### CSV log export (1.21)
+
+Console **Logs** pages export production conversations/runs as spreadsheet-safe CSV across chatflow, chatbot, completion, workflow, legacy Agent, and New Agent apps: filter by date range, status, source, end user, or account (preview matching counts first). Large exports run **asynchronously** with live progress, optional email notice, and **7-day** download availability. CLI equivalent: `flask export-app-logs` (`--app-id` / `--agent-id`; the old `flask export-app-messages` JSONL.GZ command is **removed** in 1.21). S3-backed deployments should set 7-day lifecycle rules on `conversation-log-exports/`, `workflow-log-exports/`, `agent-log-exports/`.
 
 ### Retention
 

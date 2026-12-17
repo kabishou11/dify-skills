@@ -1,13 +1,13 @@
 ---
 name: Dify compose and config
 description: >-
-  Use this when changing self-hosted Dify 1.17 Community compose/.env knobs — workers, timeouts, uploads, workflow limits, nginx, postgres/redis, mail, login gates, logging, or env injection (recreate vs reload). Use this to tune a new isomorphic box to production-grade platform settings (not custom tools).
+  Use this when changing self-hosted Dify Community compose/.env knobs — workers, timeouts, uploads, workflow limits, nginx, postgres/redis, mail, login gates, logging, or env injection (recreate vs reload), including the 1.18–1.21 knob and queue additions. Use this to tune a new isomorphic box to production-grade platform settings (not custom tools).
 ---
 # Dify compose and config
 
 ## Instructions
 
-Tune **Dify 1.17 Community itself** (compose, `.env`, nginx, workers, timeouts, uploads, caps, sandbox, SSRF, Postgres/Redis, login/mail, json-file logs). This is **not** custom OpenAPI tools, OCR workflows, or DSL import.
+Tune **Dify Community itself** (compose, `.env`, nginx, workers, timeouts, uploads, caps, sandbox, SSRF, Postgres/Redis, login/mail, json-file logs) on 1.17 through 1.21. This is **not** custom OpenAPI tools, OCR workflows, or DSL import.
 
 Keep `DEPLOYMENT_EDITION=COMMUNITY`. Never write passwords or `SECRET_KEY` into skills/git. Never `compose down -v`. Never `pull :latest` without a digest. Do not treat a live production stack as a greenfield box — read it, then edit the **new** compose directory.
 
@@ -15,13 +15,22 @@ Symptoms (401, 413, uv, Socket.IO hang): [Dify troubleshooting](sand-workflow:di
 
 ### How values actually land (read before editing)
 
-Three layers. **Runtime `docker exec <svc> printenv KEY` wins.** `.env` on disk is not truth.
+**Runtime `docker exec <svc> printenv KEY` wins.** `.env` on disk is not truth. The layering itself changed across versions:
+
+| Dify line | Layering |
+|---|---|
+| 1.17.x | api / worker / worker_beat / web / plugin_daemon / sandbox load root `docker/.env` via `env_file`. Copy `docker/envs/**/*.env.example` → `*.env` or advanced knobs never appear. |
+| 1.19+ | `docker/envs/**/*.defaults` load **automatically**; you customize through the matching local `.env` next to them (`envs/core-services/api-worker.env`, `envs/core-services/web.env`, `urls.env`, …) using the override path documented inside the defaults file. Root `docker/.env` holds deployment inputs and **explicit overrides** and beats everything. Requires Docker Compose ≥ **2.35.0**. |
+| 1.20+ | `envs/core-services/shared.env` is **no longer loaded at all** — anything still in it silently vanishes on recreate. Migrate to `api-worker.env`. Public URLs (`CONSOLE_API_URL`, `CONSOLE_WEB_URL`, …) come from `envs/core-services/urls.defaults` + optional `urls.env`. |
+
+On every line above:
 
 | Layer | What it does |
 |---|---|
-| Official 1.17 `env_file` | api / worker / worker_beat / web / plugin_daemon / sandbox load `.env` last. Copy `docker/envs/**/*.env.example` → `*.env` or advanced knobs never appear. |
-| Compose `environment:` | **Overrides** env_file. nginx / ssrf_proxy / redis / db often only see listed keys or `command:`. A customized clone may list *everything* on api (then changing `.env` alone does nothing). |
+| Compose `environment:` | **Overrides** any env file. nginx / ssrf_proxy / redis / db often only see listed keys or `command:`. A customized clone may list *everything* on api (then changing `.env` alone does nothing). |
 | Bind-mounted conf | Some clones bind `nginx/nginx.conf` and `ssrf_proxy/squid.conf`. Then `NGINX_*` / `SSRF_PROXY_ALLOW_PRIVATE_*` in compose are **ignored**. Edit the file. |
+
+Since 1.19, changing env files requires `docker compose up -d` (recreate); a plain `docker compose restart` does **not** reload env files.
 
 Name remaps (`.env` → process): `PLUGIN_DAEMON_KEY` → daemon `SERVER_KEY`; `PLUGIN_MAX_PACKAGE_SIZE` → `MAX_PLUGIN_PACKAGE_SIZE`; `SANDBOX_WORKER_TIMEOUT` → sandbox `WORKER_TIMEOUT`.
 
@@ -225,6 +234,42 @@ Do not `docker system prune`. Do not delete `containers/`. FineBI uses a differe
 
 Compose cannot register the Dify model row. After SSRF/NO_PROXY: [Dify model providers](sand-workflow:dify-model-providers). Endpoint `http://<host>:8001/v1` must resolve **inside api**. Timeout stack above must outlive a thinking completion (`max_tokens` ≥ 16384).
 
+#### 12. Knobs introduced 1.18 → 1.21 (official defaults; not yet field-worn)
+
+From the official release notes. Shared backend overrides go in `envs/core-services/api-worker.env`, web-only in `envs/core-services/web.env`, root `docker/.env` beats both.
+
+| Knob | Since | Default | Purpose | Apply |
+|---|---|---|---|---|
+| `DIFY_AGENT_API_TOKEN` / `AGENT_BACKEND_API_TOKEN` | 1.21 | **required, fail-closed** | Matching non-empty secret on `agent_backend` and `api`/`worker`; unset → protected agent routes answer **503**. Override the dev fallback in production. | agent_backend + api + worker |
+| `OPENAPI_ENABLED` | 1.20 (flip) | **true** | `/openapi/v1/*` endpoints, PATs, `difyctl`. Set false to close the surface. | api |
+| `OPENAPI_MCP_ENABLED` | 1.21 | true | Dify MCP server at `POST /openapi/v1/mcp` + file transfers. Limits: `OPENAPI_MCP_RESULT_MAX_CHARS=40000`, `RUN_JOB_TTL_SECONDS=86400`, `FILE_TRANSFER_*` (32 MiB/file, 30 min TTL, 20 live transfers/owner). | api |
+| `OPENAPI_RATE_LIMIT_PER_TOKEN` | 1.21 | 500 req/min (was 60) | Per personal access token. | api |
+| `KNOWLEDGE_AGENT_ACCESS_ENABLED` | 1.21 | true | Personal agents reach Agent Knowledge Bases over MCP `/mcp/knowledge`; workspace admins can disable per workspace. | api |
+| `NEXT_PUBLIC_ENABLE_HITL_IM` | 1.20 (flip) | **true** | New HITL: IM approvals, Contacts, V2 editing/migration, approval UI. Restart web + hard-reload after changing. | web |
+| `HUMAN_INPUT_GLOBAL_TIMEOUT_SECONDS` | 1.20 | 604800 (7d) | Max wall time a workflow may stay paused awaiting human input. | api+worker |
+| `HUMAN_INPUT_IM_EVENT_TRANSPORT_MODE` | 1.20 | `WEBHOOK` | Only `WEBHOOK` exists; callbacks need an externally reachable API + `TRIGGER_URL` set to the public HTTPS origin. | api+worker |
+| `FILE_SCAN_ENABLED` | 1.20 | false | Knowledge-file malware scanning (Cloudmersive / Scanii / OPSWAT / custom endpoint), configured under Integrations → File Security Scan, then per-KB opt-in. Both fallback policies default to **block**. `FILE_SCAN_REQUEST_TIMEOUT_SECONDS=300`, `FILE_SCAN_MAX_ATTEMPTS=3`, `FILE_SCAN_CLEAN_VERDICT_TTL_HOURS=24`. | api+worker |
+| `DATASET_DESCRIPTION_MAX_LENGTH` | 1.20 | 400 | KB description cap; restart api after change. | api |
+| `NEXT_PUBLIC_ENABLE_AGENT_V2` | 1.21 | true | Chatflow **and** Workflow Agent v2 nodes (the Chatflow-only flag was removed). | web |
+| `DIFY_AGENT_STUB_CHANNEL_MODE` | 1.21 | auto | Agent stub transport: reverse HTTP/2-over-WebSocket + UDS tunnel to `shellctl`, direct HTTP(S) fallback; `tunnel` / `direct` to pin. | agent stack |
+| `CELERY_BROKER_SOCKET_TIMEOUT` | 1.21 | unset (e.g. 5) | Prevents silent multi-minute hangs on Redis broker publishes after a connection drop. | worker |
+| `EXTERNAL_AGENTS_ENABLED` / `EXTERNAL_AGENTS_QUEUE` | 1.21 | false / `external_agents` | BYOA A2A agents; needs the dedicated `worker_external_agents` service (`--profile external-agents`), **not** the generic worker. | api+worker+beat + profile |
+| `DIFY_BUILDER_ENABLED` | 1.21 | false | Dify App Builder (Alpha): plain-language → editable workflow draft. Workers must also consume the `dify_builder` queue when enabled. | api+web+worker |
+| `CONSOLE_END_USER_AUTH_ENABLED` / `WEBAPP_ACCOUNT_PASSPORT_ENABLED` | 1.21 | edition-dependent | WebApp end-user sign-in + personal tool connections (Community opt-in). See `api-worker.defaults` for your edition. | api+web |
+| `NEXT_PUBLIC_APP_WEB_URL` | 1.21 | empty | Public WebApp frontend base URL; empty = current origin. | web |
+| Removed | — | — | `NEXT_PUBLIC_ENABLE_AGENT_V2_IN_CHATFLOW` (1.21), `DIFY_AGENT_OPENSHELL_SHARED_MOUNT_PATH` (1.20), `EXPERIMENTAL_ENABLE_VINEXT` (1.20) — strip them from env; they are dead keys. | — |
+
+#### 13. Worker queues by Dify line
+
+| Dify line | Generic worker must consume |
+|---|---|
+| 1.17 | defaults incl. `schedule_poller,schedule_executor` (cron triggers) |
+| 1.20+ | + `human_input_delivery`, `human_input_contact_sync` (IM approvals) |
+| 1.21+ | + `dify_builder` (only if App Builder enabled); `external_agents` runs on its own profile service |
+| tracing 1.19+ | + `ops_trace_v2` (API/workers/Beat must agree; drain legacy `ops_trace` before retiring its workers) |
+
+Custom `CELERY_QUEUES` / `CELERY_WORKER_QUEUES` / `--queues` overrides must keep every row above; dropping a queue silently kills that subsystem.
+
 ## Examples
 
 **Raise the long-run stack on a new box** (compose lists keys):
@@ -266,6 +311,10 @@ Compose cannot register the Dify model row. After SSRF/NO_PROXY: [Dify model pro
 | Loop cap unchanged in UI | web not recreated | web env |
 | Plugin pkg 413 | daemon still 50MiB | plugin_daemon `MAX_PLUGIN_PACKAGE_SIZE` |
 | nginx 502 `host not found in upstream api_websocket` | reload while websocket stopped | start websocket first |
+| Agent runs / Studio 503 after upgrade to 1.21+ | `DIFY_AGENT_API_TOKEN` / `AGENT_BACKEND_API_TOKEN` unset or mismatched (fail-closed) | set matching non-empty secrets on agent_backend + api + worker |
+| Settings silently reset after upgrading past 1.20 | `envs/core-services/shared.env` no longer loaded | move overrides to `api-worker.env`; root `.env` still wins |
+| env edits ignored after `docker compose restart` | plain restart does not reload env files (1.19+) | `docker compose up -d` (recreate) |
+| IM approval cards never arrive | reverse proxy not forwarding `/callbacks/human-input/v2/im/` to `api:5001`, or `TRIGGER_URL` not the public origin | add the location (bundled template has it); set `TRIGGER_URL` |
 
 ## Do not
 

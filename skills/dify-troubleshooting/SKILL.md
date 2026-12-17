@@ -107,6 +107,25 @@ The table above is the symptom index. Compose knobs: [Dify compose and config](s
 ## Do not
 Set `DEPLOYMENT_EDITION=ENTERPRISE`. Open container egress with iptables to "fix" marketplace. Delete `volumes/` to fix one plugin. Put host passwords or `SECRET_KEY` into skills/git. Do not retune a live production stack as if it were empty.
 
+## New symptoms 1.18 → 1.21 (from official release notes; verify on the box)
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Agent runs / Studio / sandbox routes answer **503** after upgrading to 1.21+ | `DIFY_AGENT_API_TOKEN` (`agent_backend`) or `AGENT_BACKEND_API_TOKEN` (`api`/`worker`) unset/blank — auth now **fails closed** | set a matching non-empty secret on both sides; override the Compose dev fallback in production |
+| Agent history unreadable after an image rollback | 1.18+ saves session snapshots as **v2**; pre-1.18 runtimes cannot read them | restore the pre-upgrade DB dump; do not just swap images back |
+| MySQL write transactions fail after 1.21 | isolation pinned to READ COMMITTED; `binlog_format=STATEMENT` incompatible | set `binlog_format=ROW` (MySQL 8 default) or `MIXED` |
+| Langfuse Cloud / self-hosted v4 traces stopped | legacy ingestion endpoint retired **2026-11-16** | upgrade to Dify 1.20.0+ (Langfuse v4 + current Cloud ingestion) |
+| Traces missing after rolling upgrade past 1.19 | producers moved to `OPS_TRACE_QUEUE=ops_trace_v2`; old workers still on `ops_trace` (or custom queue lists dropped the new one) | add `ops_trace_v2` to every custom queue list; keep old-queue workers until drained; never purge the old queue |
+| `.ifpkg` / v2 app package rejected on import | destination Dify predates the package format | upgrade the destination first; v1 import + explicit YAML export still work |
+| Customized env values silently gone after 1.20 | `envs/core-services/shared.env` no longer loaded | migrate overrides to `api-worker.env` (root `.env` still wins) |
+| `.env` edits ignored after `docker compose restart` | plain restart does not reload env files (1.19+) | `docker compose up -d` (recreate) |
+| Root `.env` overrides not applying at all (1.19) | Docker Compose older than **2.35.0** | `docker compose version`; upgrade the plugin |
+| IM approval cards never delivered | reverse proxy not forwarding `/callbacks/human-input/v2/im/` to `api:5001`, or `TRIGGER_URL` wrong, or worker missing `human_input_delivery` | add the location (bundled nginx has it); set `TRIGGER_URL` to the public origin; check queues |
+| MCP client cannot reach `/mcp/knowledge` OAuth | discovery routes `/.well-known/oauth-protected-resource` / `oauth-authorization-server` not forwarded to `api:5001` | add them to custom nginx/Ingress (bundled template has them) |
+| Celery task publish hangs for minutes | Redis broker socket after a dropped connection | set `CELERY_BROKER_SOCKET_TIMEOUT` (e.g. 5) on workers |
+| Old ops scripts crash on log export | `flask export-app-messages` removed in 1.21 | switch to `flask export-app-logs` (CSV, `--app-id`/`--agent-id`) |
+| Plugin daemon 0.6.10-local after upgrading api/web past 1.19 | daemon tag is independent per release (1.19: 0.6.14-local; 1.20/1.21: 0.6.15-local) | bump `plugin_daemon` to the daemon pinned by that Dify release |
+
 ## Field-proven (2026-09-01)
 
 | Symptom | Cause | Fix |

@@ -1,7 +1,7 @@
 # Compatibility pin for this tree (main).
-# Frozen release v1.17.1 equals Dify Community 1.17.1.
+# Frozen release v1.21.0 equals Dify Community 1.21.0.
 # main tracks the latest Dify. A dify-<ver>-skills-preview zip is not a freeze.
-dify: 1.17.1
+dify: 1.21.0
 status: frozen
 channel: main
-release: v1.17.1
+release: v1.21.0

@@ -98,7 +98,21 @@ GET /apps/{id}/agent/logs?conversation_id=<uuid>&message_id=<uuid>
 
 Prefer serial tool calls over join when the vendor's parallel join is flaky. Classifier nodes need a `fail-branch`. HTTP **node** is not an agent tool; it still needs `authorization: {"type":"no-auth","config":null}`.
 
-Through 1.17.1, Agent Studio tool calling is still flaky (open upstream). If the customer demo is a tool-using assistant, use a **workflow** (or classic `agent-chat`). Human Input inside Loop/Iteration was **fixed in 1.17.1** (forms complete, timeout edge fires the right branch, second pauses resumable) — still give the node a fail-branch.
+Through 1.17.1, Agent Studio tool calling was flaky (open upstream). Unverified on 1.21 — if the customer demo is a tool-using assistant, a **workflow** (or classic `agent-chat`) is still the conservative path. Human Input inside Loop/Iteration was **fixed in 1.17.1** (forms complete, timeout edge fires the right branch, second pauses resumable) — still give the node a fail-branch.
+
+## Agent v2 (1.18 → 1.21 evolution)
+
+- **1.18** — Agents route workflows: **Output Routes** choose the next branch (read-only `switch` output); plain Agent v2 nodes stream text; run protocol **v2** (`/runs` rejects v1; upgrade agent_backend + runtime images together — see [Dify backup and upgrade](sand-workflow:dify-backup-and-upgrade)).
+- **1.20** — Agent v2 usable inside **Chatflow** behind `NEXT_PUBLIC_ENABLE_AGENT_V2_IN_CHATFLOW`; users see live tool activity per turn (streaming only; buffered paths and chat-history replay do not show it).
+- **1.21** — that flag is **removed**: Chatflow follows `NEXT_PUBLIC_ENABLE_AGENT_V2` (default **true**). New per-node controls: **Continue agent session** (carry conversation history + working files across turns, or start clean), **per-tool call cap** (a single tool can no longer burn the budget; on cap the Agent gets structured feedback and continues with remaining tools), workspace **tags** for Agents (roster + workflow picker filters), persisted **reasoning steps** in standalone Agent logs.
+
+## Agent Knowledge Base (1.18 beta, opt-in)
+
+Separate KnowledgeFS service + database (defaults **off** in Compose; must pass `/ready`, not only `/health`; amd64-only image for its API; needs Dify signing keys and embedding/reasoning/rerank model profile). Creates a knowledge space for agents with document processing, metadata, retrieval traces, and quality evals; a new **Knowledge Retrieval node** and Agent integrations share access-controlled spaces. Classic Knowledge bases remain the Community default — do not enable KnowledgeFS casually. 1.21 exposes them to personal agents at `/mcp/knowledge` (`KNOWLEDGE_AGENT_ACCESS_ENABLED=true`).
+
+## External Agents / BYOA (1.21, opt-in)
+
+Connect external **A2A 1.0** agents, verify capabilities/credentials, refresh Agent Cards, run on-demand tests with trace inspection, and orchestrate them as async steps in Workflows/Chatflows. Requires `EXTERNAL_AGENTS_ENABLED=true` on api/worker/Beat **and** the dedicated `worker_external_agents` service (`--profile external-agents`) — the generic worker does not consume `external_agents`.
 
 ## Failure patterns
 

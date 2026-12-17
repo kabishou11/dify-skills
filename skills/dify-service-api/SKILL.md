@@ -13,9 +13,12 @@ Use this when calling a published Dify app or dataset from code. Prefix map: [Di
 |---|---|---|
 | Console | session cookie + `X-CSRF-Token` | `/console/api` |
 | **Service (this skill)** | `Authorization: Bearer {api_key}` | `/v1` |
-| WebApp | passport / site token | `/api` |
-| OpenAPI / difyctl | OAuth bearer | `/openapi/v1` |
-| MCP | `server_code` | `/mcp/server/{code}/mcp` |
+| WebApp | passport / site token (1.21: optional end-user sign-in) | `/api` |
+| OpenAPI / difyctl | **personal access token** or OAuth bearer | `/openapi/v1` |
+| Dify MCP server (1.21) | PAT | `POST /openapi/v1/mcp` |
+| App MCP server | `server_code` | `/mcp/server/{code}/mcp` |
+
+1.21 adds MCP-native automation: a personal agent (Claude Code, Codex, …) connects to `POST /openapi/v1/mcp` with a PAT, triggers workflows/chatflows/agents, gets fast answers immediately, and safely polls or cancels long-running executions — plus file transfer in/out for JSON-only environments (limits: `FILE_TRANSFER_*`, 32 MiB/file, 30 min TTL).
 
 Enable API: `POST /console/api/apps/{id}/api-enable`. Create a key: `POST /console/api/apps/{id}/api-keys`. One key is bound to **one app** — reusing it across apps → 401/404. Never store the key in a skill file.
 

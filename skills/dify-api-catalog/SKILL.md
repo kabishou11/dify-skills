@@ -1,10 +1,10 @@
 ---
 name: Dify API catalog
 description: >-
-  Use this when looking up Dify 1.17 HTTP prefixes, auth, or which skill owns a
+  Use this when looking up Dify HTTP prefixes, auth, or which skill owns a
   route (console, /v1, WebApp, OpenAPI, MCP, inner API).
 ---
-# Dify API catalog (1.17)
+# Dify API catalog (1.17 → 1.21)
 
 Use this to pick the right prefix and skill. Do not invent HTTP. Re-scan `api/controllers` in your Dify checkout if the tree moved.
 
@@ -16,14 +16,19 @@ Login / CSRF: [Dify console API](sand-workflow:dify-console-api). Workspace Skil
 |---|---|---|---|
 | console | `/console/api` | Cookie + `X-CSRF-Token` | You as admin |
 | service | `/v1` | `Authorization: Bearer` app or dataset key | Published callers |
-| web | `/api` | WebApp passport / site token | Share site, not console |
-| openapi | `/openapi/v1` | OAuth bearer (`difyctl`); needs `OPENAPI_ENABLED` + `ENABLE_OAUTH_BEARER` | CLI / OAuth clients |
+| web | `/api` | WebApp passport / site token (1.21: optional end-user sign-in) | Share site, not console |
+| openapi | `/openapi/v1` | **Personal access token (PAT)** or OAuth bearer (`difyctl`). `OPENAPI_ENABLED` defaults **true** since 1.20 | CLI / scripts / CI / agents |
+| openapi-mcp | `POST /openapi/v1/mcp` | PAT | 1.21 Dify MCP server: run apps, poll/cancel long jobs, move files in/out from any MCP client |
 | files | `/files` | Signed URL or session | Previews, plugin uploads |
-| mcp | `/mcp` or `/server/{code}/mcp` | MCP `server_code` | MCP clients |
+| mcp-app | `/mcp/server/{code}/mcp` | MCP `server_code` | One app published as MCP server |
+| mcp-knowledge | `/mcp/knowledge` | OAuth (discovery at `/.well-known/oauth-protected-resource` + `/.well-known/oauth-authorization-server`) | 1.21 personal agents reading Agent Knowledge Bases; `KNOWLEDGE_AGENT_ACCESS_ENABLED` |
+| hitl | `/callbacks/human-input/v2/im/` | Provider signature | 1.20 IM approval callbacks (Slack/Feishu/Teams/DingTalk/WeCom) → forward to `api:5001` |
 | inner | plugin_daemon ↔ api only | Internal key | **Never call from the host as a product API** |
-| blueprints | `/webhook/{id}`, `/webhook-debug/{id}`, `/plugin/{endpoint_id}`, `/oauth/device/*`, `/knowledge-fs/*` | Each its own | Triggers / plugin HTTP / SSO |
+| blueprints | `/triggers/webhook/{id}`, `/triggers/webhook-debug/{id}`, `/plugin/{endpoint_id}`, `/e/{hook_id}`, `/oauth/device/*`, `/knowledge-fs/*` | Each its own | Triggers / plugin HTTP / SSO |
 
 Community: `/workspaces/current/rbac/*` and `/billing/*` 403 or empty. That is not a license unlock.
+
+PAT (1.20+): create on the **Account** page; scope to workspaces/resources, optional expiry, revocable. Rate limit `OPENAPI_RATE_LIMIT_PER_TOKEN` (500/min since 1.21). PATs power `difyctl` and the 1.21 management APIs (apps, credentials, plugins, datasets, text documents — full lifecycle).
 
 `?` in the dump means the scanner missed the `def` (often POST/PUT next to GET). Confirm in the controller before claiming a method.
 
@@ -58,11 +63,15 @@ Same shapes as chat/workflow, but site token. Also `/api/passport`, `/api/login`
 
 ## OpenAPI `/openapi/v1`
 
-`GET /_health`, `/_version`, workspaces, apps, `:run` / `:stop`, DSL import (`:confirm`, `dependencies:check`), human-input-forms, device OAuth. Off unless both env flags are on.
+`GET /_health`, `/_version`, workspaces, apps, `:run` / `:stop`, DSL import (`:confirm`, `dependencies:check`), human-input-forms, device OAuth. On by default since 1.20 (`OPENAPI_ENABLED=true`). 1.18 adds `difyctl` (commands discovered from the server's operation catalog; workflow/chatflow create, DSL import/export, env vars, publish, version restore; draft hashes guard concurrent edits). 1.19 adds the six **Skill** commands — `difyctl get/describe skill`, `get skill version`, `export/import/publish skill` (import is classified **destructive** and never auto-publishes). 1.21 adds PAT-managed full lifecycle for apps, credentials, plugins, datasets, and text documents. Retry sign-in after upgrading the CLI.
 
 ## MCP
 
-Enable on an app: `GET/POST/PUT /console/api/apps/{id}/server`, rotate `POST .../server/refresh`. Clients hit `POST /mcp/server/{server_code}/mcp`.
+Two different things:
+
+- **App as MCP server**: `GET/POST/PUT /console/api/apps/{id}/server`, rotate `POST .../server/refresh`. Clients hit `POST /mcp/server/{server_code}/mcp`.
+- **Dify workspace as MCP server (1.21)**: `POST /openapi/v1/mcp` with a PAT — run any app (fast answer + background poll/cancel for slow ones), push local files, pull generated outputs. Guarded by `OPENAPI_MCP_ENABLED=true` + `FILE_TRANSFER_*` limits.
+- **Agent Knowledge over MCP (1.21)**: `/mcp/knowledge`, OAuth discovery via the two `/.well-known/oauth-*` routes; `KNOWLEDGE_AGENT_ACCESS_ENABLED=true`.
 
 ## Inner API
 
